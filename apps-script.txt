@@ -1,0 +1,57 @@
+// Va en Google Apps Script, NO en GitHub
+const CLAVE = "CAMBIAR_CLAVE"; // tu contraseña
+
+const salida = o => ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+const hoja = () => SpreadsheetApp.getActiveSpreadsheet().getSheets()[0];
+const limpio = s => String(s).slice(0, 200).replace(/^[=+\-@]/, "'$&");
+
+const prop = () => PropertiesService.getScriptProperties();
+const filas = () => hoja().getDataRange().getValues().filter(f => f[1]);
+
+const igual = (a, b) => String(a).replace(/^'/, "").trim().toLowerCase() === String(b).replace(/^'/, "").trim().toLowerCase();
+const buscar = n => hoja().getDataRange().getValues().findIndex(f => f[1] && igual(f[1], n));
+const abierto = () => prop().getProperty("abierto") !== "no";
+
+function doGet() {
+  const p = prop();
+  return salida({ monto: Number(p.getProperty("monto")) || 0, alias: p.getProperty("alias") || "", quien: p.getProperty("quien") || "", abierto: abierto(), anotados: filas().length });
+}
+
+function doPost(e) {
+  const d = JSON.parse(e.postData.contents);
+  const cache = CacheService.getScriptCache();
+  if (d.accion === "entrar") {
+    const fallos = Number(cache.get("fallos")) || 0;
+    if (fallos >= 10) return salida({ ok: false, error: "Demasiados intentos. Esperá 10 minutos." });
+    if (d.clave !== CLAVE) { cache.put("fallos", String(fallos + 1), 600); return salida({ ok: false, error: "Contraseña incorrecta." }); }
+    const token = Utilities.getUuid();
+    cache.put(token, "1", 3600);
+    return salida({ ok: true, token });
+  }
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    if (d.accion === "anotar") {
+      if (!d.nombre || !Array.isArray(d.bebidas)) return salida({ ok: false, error: "Datos incompletos." });
+      const i = buscar(limpio(d.nombre));
+      if (i < 0 && !abierto()) return salida({ ok: false, error: "La lista está cerrada." });
+      const confirmado = i < 0 ? "No" : hoja().getRange(i + 1, 5).getValue() || "No";
+      const fila = [new Date(), limpio(d.nombre), limpio(d.bebidas.join(", ")), d.pago ? "Sí" : "No", confirmado, limpio(d.vuelta || "")];
+      if (i < 0) hoja().appendRow(fila);
+      else hoja().getRange(i + 1, 1, 1, 6).setValues([fila]);
+      return salida({ ok: true });
+    }
+    if (!d.token || cache.get(d.token) !== "1") return salida({ ok: false });
+    if (d.accion === "lista") return salida({ ok: true, filas: filas() });
+    if (d.accion === "guardar") {
+      prop().setProperties({ monto: String(Number(d.monto) || 0), alias: String(d.alias).slice(0, 60), quien: String(d.quien).slice(0, 60), abierto: d.abierto ? "si" : "no" });
+      return salida({ ok: true });
+    }
+    const i = buscar(d.nombre);
+    if (i >= 0 && d.accion === "confirmar") hoja().getRange(i + 1, 5).setValue(d.valor ? "Sí" : "No");
+    if (i >= 0 && d.accion === "borrar") hoja().deleteRow(i + 1);
+    return salida({ ok: true });
+  } finally {
+    lock.releaseLock();
+  }
+}

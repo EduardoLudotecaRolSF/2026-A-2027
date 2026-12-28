@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Juntada 31 a la 1:30</title>
+<meta name="claude:search" content="Página de una juntada de fin de año: datos del encuentro, voto de bebidas para copiar al grupo y cálculo de cuánto pone cada persona.">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,800&display=swap" rel="stylesheet">
+<style>
+:root{box-sizing:border-box;color-scheme:light;--bg:#eef3ff;--ink:#14204a;--ac:#5b2bd9;--line:#b9c4e8;--card:#fff;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#10183a;--ink:#eef1ff;--ac:#c5acff;--line:#3a4679;--card:#19234d}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#10183a;--ink:#eef1ff;--ac:#c5acff;--line:#3a4679;--card:#19234d}
+*,*:before,*:after{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 17px/1.5 "Bricolage Grotesque",system-ui,sans-serif}
+main{max-width:34rem;margin:auto;padding:2rem 1.25rem}
+h1{font-size:clamp(3rem,14vw,5rem);line-height:1;margin:0;color:var(--ac);font-weight:800}
+h2{margin:2.2rem 0 .6rem;border-top:2px solid var(--line);padding-top:1rem;font-size:1.35rem}
+label{display:block;padding:.45rem 0}
+input[type=checkbox]{width:1.2rem;height:1.2rem;accent-color:var(--ac);vertical-align:-.2rem;margin-right:.5rem}
+input[type=text],input[type=number],textarea{width:100%;font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:.6rem}
+button{font:800 1rem "Bricolage Grotesque",system-ui,sans-serif;background:var(--ac);color:var(--bg);border:0;border-radius:8px;padding:.8rem 1.2rem;margin-top:.6rem;cursor:pointer}
+output{display:block;font-size:2rem;font-weight:800;margin-top:.6rem}
+[hidden]{display:none!important}table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:.4rem;border-bottom:1px solid var(--line)}input[type=password]{width:100%;font:inherit;padding:.6rem}
+select{width:100%;font:inherit;padding:.6rem}table button{padding:.3rem .6rem;margin:0 .2rem 0 0}button:disabled{opacity:.5}
+</style>
+</head>
+<body>
+<main>
+<h1>La última y la primera 🥂</h1>
+<p><strong>Juntada de fin de año, 1:30 h.</strong> La noche del 31 (ya 1 de enero), en la casa del papá de Cami. Vení comido, es solo bebida.</p>
+
+<h2>Anotate</h2>
+<p id="estado" role="status">Conectando…</p>
+<label>Nombre y apellido <input type="text" id="nom" maxlength="60" autocomplete="name"></label>
+<div id="ops"></div>
+<label>¿Cómo volvés? <select id="vuelta"><option value="">Elegí una opción</option><option>Manejo y no tomo alcohol</option><option>Me lleva alguien</option><option>Pido auto</option><option>Me quedo a dormir</option><option>Camino</option></select></label>
+<label><input type="checkbox" id="ya">Ya transferí mi parte</label>
+<button id="voto" disabled>Anotarme</button>
+<p id="av" role="status"></p>
+<h2>Tu parte</h2><output id="res">A confirmar</output><p id="datos"></p>
+<p>Pagá antes del martes 29 a las 22 h y mandá el comprobante. Si te bajás después de la compra, no se devuelve. Para corregir algo, volvé a anotarte con el mismo nombre.</p>
+<h2>Administrador</h2>
+<div id="login"><label>Contraseña <input type="password" id="clave" autocomplete="current-password"></label><button id="entrar">Entrar</button></div>
+<div id="panel" hidden>
+<label>Total de la compra ($) <input type="number" id="tot" min="0"></label>
+<label>Monto por persona ($) <input type="number" id="monto" min="0"></label>
+<label>Alias <input type="text" id="alias"></label>
+<label>Quién compra <input type="text" id="quien"></label>
+<label><input type="checkbox" id="abierto">Lista abierta</label>
+<button id="guardar">Guardar</button> <button id="ver">Actualizar</button> <button id="salir">Salir</button>
+<p id="resumen"></p><div style="overflow-x:auto"><table id="t"></table></div>
+<h2>Compra estimada</h2><ul id="compra"></ul></div>
+<p id="av2" role="status"></p>
+</main>
+<script src="config.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+async function pedir(d){
+if(typeof API==="undefined"||!/^https:\/\/script\.google\.com\/.+\/exec$/.test(API))throw new Error("Falta la URL /exec en config.js.");
+const c=new AbortController(),t=setTimeout(()=>c.abort(),15000);
+try{const r=await fetch(API,{signal:c.signal,...(d&&{method:"POST",body:JSON.stringify(d)})});return await r.json()}
+catch(e){throw new Error("No se pudo conectar. Revisá tu internet y que la aplicación web permita acceso a cualquier usuario.")}
+finally{clearTimeout(t)}}
+const BEBIDAS=["Fernet con coca","Gancia con Sprite","Melón con Sprite","Cerveza","Vino o espumante","Vodka o gin","Sin alcohol"];
+BEBIDAS.forEach(b=>{const l=document.createElement("label"),c=document.createElement("input");c.type="checkbox";c.value=b;l.append(c,b);$("ops").append(l)});
+const pesos=n=>"$ "+n.toLocaleString("es-AR");
+let anotados=0,token="";
+async function cargar(){const d=await pedir();anotados=d.anotados;
+$("estado").textContent=(d.abierto?"Lista abierta. ":"La lista está cerrada a nuevos anotados. ")+"Anotados: "+d.anotados;
+$("res").textContent=d.monto>0?pesos(d.monto):"A confirmar";
+$("datos").textContent=d.monto>0?"Alias: "+d.alias+". Compra: "+d.quien:"";
+$("monto").value=d.monto||"";$("alias").value=d.alias;$("quien").value=d.quien;$("abierto").checked=d.abierto;$("voto").disabled=false}
+cargar().catch(e=>$("estado").textContent=e.message);
+$("voto").onclick=async()=>{
+const nombre=$("nom").value.trim(),bebidas=[...document.querySelectorAll("#ops input:checked")].map(c=>c.value),vuelta=$("vuelta").value;
+if(!nombre||!bebidas.length||!vuelta){$("av").textContent="Completá nombre, bebida y cómo volvés.";return}
+$("voto").disabled=true;$("av").textContent="Enviando…";
+try{const r=await pedir({accion:"anotar",nombre,bebidas,vuelta,pago:$("ya").checked});if(!r.ok)throw new Error(r.error||"No se guardó.");
+$("av").textContent="Listo, quedó guardado.";await cargar()}catch(e){$("av").textContent=e.message}
+$("voto").disabled=false};
+const salir=m=>{token="";$("panel").hidden=true;$("login").hidden=false;["t","resumen","compra"].forEach(i=>$(i).textContent="");$("av2").textContent=m||""};
+async function admin(d){const r=await pedir({...d,token});if(!r.ok){salir("La sesión venció. Entrá de nuevo.");throw new Error("La sesión venció.")}return r}
+const falla=e=>$("av2").textContent=e.message;
+const el=(tag,texto)=>{const x=document.createElement(tag);x.textContent=texto;return x};
+async function lista(){const r=await admin({accion:"lista"}),v={};let decl=0,conf=0;$("t").textContent="";$("compra").textContent="";
+const th=document.createElement("tr");["Nombre","Bebidas","Vuelta","Pago",""].forEach(x=>th.append(el("th",x)));$("t").append(th);
+r.filas.forEach(f=>{const tr=document.createElement("tr"),ok=f[4]==="Sí";if(ok)conf++;else if(f[3]==="Sí")decl++;
+[f[1],f[2],f[5]||"-",ok?"Confirmado":f[3]==="Sí"?"A revisar":"Debe"].forEach(x=>tr.append(el("td",x)));
+const td=document.createElement("td"),b=el("button",ok?"Desmarcar":"Confirmar"),x=el("button","Borrar");
+b.onclick=()=>admin({accion:"confirmar",nombre:f[1],valor:!ok}).then(lista).catch(falla);
+x.onclick=()=>{if(x.textContent==="Borrar"){x.textContent="¿Seguro?";return}admin({accion:"borrar",nombre:f[1]}).then(cargar).then(lista).catch(falla)};
+td.append(b,x);tr.append(td);$("t").append(tr);String(f[2]).split(", ").forEach(k=>v[k]=(v[k]||0)+1)});
+$("resumen").textContent=r.filas.length+" anotados, "+conf+" pagos confirmados, "+decl+" a revisar.";
+const c=(k,por)=>Math.ceil((v[k]||0)/por),items=[[c(BEBIDAS[0],4),"botellas de fernet"],[c(BEBIDAS[0],4)*3,"L de coca"],[c(BEBIDAS[1],4),"botellas de Gancia"],[c(BEBIDAS[2],4),"botellas de licor de melón"],[(c(BEBIDAS[1],4)+c(BEBIDAS[2],4))*3,"L de Sprite"],[Math.ceil((v["Cerveza"]||0)*1.5),"L de cerveza"],[c(BEBIDAS[4],3),"botellas de vino o espumante"],[c(BEBIDAS[5],8),"botellas de vodka o gin"],[Math.ceil(r.filas.length*.5),"L de agua"],[r.filas.length,"kg de hielo como mínimo"]];
+items.filter(i=>i[0]>0).forEach(i=>$("compra").append(el("li",i[0]+" "+i[1])))}
+$("entrar").onclick=async()=>{$("av2").textContent="Entrando…";
+try{const r=await pedir({accion:"entrar",clave:$("clave").value});if(!r.ok){$("av2").textContent=r.error;return}
+token=r.token;$("clave").value="";$("login").hidden=true;$("panel").hidden=false;$("av2").textContent="";await cargar();await lista()}catch(e){falla(e)}};
+$("tot").oninput=()=>{if(anotados>0)$("monto").value=Math.ceil($("tot").value/anotados)||""};
+$("guardar").onclick=()=>admin({accion:"guardar",monto:+$("monto").value,alias:$("alias").value.trim(),quien:$("quien").value.trim(),abierto:$("abierto").checked}).then(cargar).then(()=>$("av2").textContent="Guardado.").catch(falla);
+$("ver").onclick=()=>cargar().then(lista).catch(falla);
+$("salir").onclick=()=>salir();
+</script>
+</body>
+</html>
