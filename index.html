@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Juntada 31 a la 1:30</title>
+<meta name="claude:search" content="Página de una juntada de fin de año: datos del encuentro, voto de bebidas para copiar al grupo y cálculo de cuánto pone cada persona.">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,800&display=swap" rel="stylesheet">
+<style>
+:root{box-sizing:border-box;color-scheme:light;--bg:#eef3ff;--ink:#14204a;--ac:#5b2bd9;--line:#b9c4e8;--card:#fff;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#10183a;--ink:#eef1ff;--ac:#c5acff;--line:#3a4679;--card:#19234d}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#10183a;--ink:#eef1ff;--ac:#c5acff;--line:#3a4679;--card:#19234d}
+*,*:before,*:after{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 17px/1.5 "Bricolage Grotesque",system-ui,sans-serif}
+main{max-width:34rem;margin:auto;padding:2rem 1.25rem}
+h1{font-size:clamp(3rem,14vw,5rem);line-height:1;margin:0;color:var(--ac);font-weight:800}
+h2{margin:2.2rem 0 .6rem;border-top:2px solid var(--line);padding-top:1rem;font-size:1.35rem}
+label{display:block;padding:.45rem 0}
+input[type=checkbox]{width:1.2rem;height:1.2rem;accent-color:var(--ac);vertical-align:-.2rem;margin-right:.5rem}
+input[type=text],input[type=number],textarea{width:100%;font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:.6rem}
+button{font:800 1rem "Bricolage Grotesque",system-ui,sans-serif;background:var(--ac);color:var(--bg);border:0;border-radius:8px;padding:.8rem 1.2rem;margin-top:.6rem;cursor:pointer}
+output{display:block;font-size:2rem;font-weight:800;margin-top:.6rem}
+</style>
+</head>
+<body>
+<main>
+<h1>La última y la primera 🥂</h1>
+<p><strong>Juntada de fin de año, 1:30 h.</strong> La noche del 31 (ya 1 de enero), en la casa del papá de Cami. Vení comido, es solo bebida.</p>
+
+<h2>Votá tu bebida</h2>
+<label>Tu nombre <input type="text" id="nom"></label>
+<div id="ops"></div>
+<label><input type="checkbox" id="ya">Ya transferí mi parte</label>
+<button id="voto">Anotarme</button>
+<p id="av" role="status"></p>
+<textarea id="txt" rows="3" hidden></textarea>
+
+<h2>Cuánto pone cada uno</h2>
+<label>Total de la compra ($) <input type="number" id="tot" min="0" inputmode="decimal"></label>
+<label>Personas que van <input type="number" id="per" min="1" inputmode="numeric"></label>
+<output id="res">$ –</output>
+
+<h2>Mensaje de pago</h2>
+<label>Quién compra <input type="text" id="quien"></label>
+<label>Alias <input type="text" id="alias"></label>
+<label>Monto por persona ($) <input type="number" id="monto" min="1" inputmode="numeric"></label>
+<button id="pago">Copiar mensaje de pago</button>
+<p id="av2" role="status"></p>
+<textarea id="txt2" rows="4" hidden></textarea>
+
+<h2>Cómo se confirma</h2>
+<ol>
+<li>Lunes 28: votá.</li>
+<li>Martes 29, antes de las 22 h: transferí tu parte al alias de quien compra y mandá el comprobante. Sin pago no hay lugar, y si te bajás después de la compra no se devuelve.</li>
+<li>Miércoles 30: se compra todo.</li>
+<li>Jueves 31: se enfrían las bebidas y se retira el hielo.</li>
+</ol>
+
+<h2>Lo que hay que llevar o comprar</h2>
+<ul>
+<li>Bebidas según los votos, con coca, Sprite y agua</li>
+<li>Hielo: 1 a 1,5 kg por persona</li>
+<li>Dos conservadoras, vasos, bolsas de basura y parlante</li>
+</ul>
+<h2>Falta definir</h2>
+<label><input type="checkbox">Hora de cierre: hasta cuándo presta la casa el papá de Cami</label>
+<label><input type="checkbox">Vuelta: quién maneja sin tomar, quién pide auto y quién se queda</label>
+<label><input type="checkbox">Música: quién lleva el parlante</label>
+<label><input type="checkbox">Limpieza: quiénes se quedan a ordenar</label>
+<label><input type="checkbox">Invitados extra: si se puede llevar a alguien, que pague antes igual</label>
+<label><input type="checkbox">Cancelación: si se suspende antes de comprar, se devuelve todo</label>
+</main>
+<script src="config.js"></script><script src="api.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+["Fernet con coca","Gancia con Sprite","Melón con Sprite","Cerveza","Vino o espumante","Vodka o gin","Sin alcohol"].forEach(b=>{
+const l=document.createElement("label"),c=document.createElement("input");c.type="checkbox";c.value=b;l.append(c,b);$("ops").append(l)});
+$("voto").onclick=async()=>{
+const n=$("nom").value.trim(),s=[...document.querySelectorAll("#ops input:checked")].map(c=>c.value);
+if(!n||!s.length){$("av").textContent="Escribí tu nombre y marcá al menos una bebida.";return}
+$("voto").disabled=true;$("av").textContent="Enviando…";
+try{const r=await pedir({accion:"anotar",nombre:n,bebidas:s,pago:$("ya").checked});if(!r.ok)throw 0;
+$("av").textContent=DEMO?"Modo de prueba: no se envió al organizador.":"Listo, quedaste anotado."}
+catch(e){$("av").textContent="No se pudo confirmar el envío. Probá de nuevo."}
+$("voto").disabled=false};
+const calc=()=>{const t=+$("tot").value,p=Math.floor(+$("per").value);
+$("res").textContent=t>0&&p>0?"$ "+Math.ceil(t/p).toLocaleString("es-AR")+" cada uno":"$ –"};
+$("tot").oninput=$("per").oninput=calc;
+if(!DEMO)pedir().then(d=>{$("per").value=d.anotados;if(d.monto>0){$("monto").value=d.monto;$("alias").value=d.alias;$("res").textContent="$ "+d.monto.toLocaleString("es-AR")+" cada uno"}else calc()}).catch(()=>{});
+$("pago").onclick=async()=>{
+const q=$("quien").value.trim(),a=$("alias").value.trim(),m=+$("monto").value;
+if(!q||!a||!(m>0)){$("av2").textContent="Completá quién compra, el alias y el monto.";return}
+const t="Juntada del 31: transferí $"+m.toLocaleString("es-AR")+" al alias "+a+" (compra "+q+") antes del martes 29 a las 22 h y mandá el comprobante. Sin pago no hay lugar; si te bajás después de la compra, no se devuelve.";
+try{await navigator.clipboard.writeText(t);$("av2").textContent="Mensaje copiado. Pegalo en el grupo."}
+catch(e){$("txt2").hidden=false;$("txt2").value=t;$("txt2").select();$("av2").textContent="Copiá este texto y pegalo en el grupo."}};
+</script>
+</body>
+</html>
